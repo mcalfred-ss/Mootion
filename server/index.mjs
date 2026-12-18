@@ -1,12 +1,12 @@
 // The app's server: takes uploads, runs the editing steps, serves the pages.
 import { createServer } from "node:http";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { randomBytes } from "node:crypto";
 import { extname, join, normalize, sep } from "node:path";
 import { BRAIN, DATA, HOST, MAX_SECONDS, MAX_UPLOAD, NAME, PORT, ROOT } from "./config.mjs";
-import { CustomerError, listen, look, makeSound, prepare, shrinkPicture } from "./media.mjs";
+import { afterCut, cutSource, CustomerError, listen, look, makeSound, prepare, shrinkPicture } from "./media.mjs";
 import { askForPlan } from "./claude.mjs";
 import { changeRequest, context } from "./prompt.mjs";
 import { CARD_STYLES, cleanPlan, soundCues } from "./plan.mjs";
@@ -70,6 +70,7 @@ const change = (p, text, at) => { say(p, "user", text); work(p, async (step) => 
   step("Making the sounds"); await usePlan(p, plan); p.history.push(before); if (p.history.length > 30) p.history.shift(); say(p, "app", plan.reply);
 }); };
 const tweak = (p, plan, remember) => work(p, async (step) => { step("Updating"); const before = p.plan; await usePlan(p, plan); if (remember) p.history.push(before); });
+const TRANSITIONS = ["sweep", "flash", "dip", "zoom"];
 const download = (p) => {
   const rev = p.rev; p.download = { state: "working", part: 0 }; save(p);
   queued(async () => {
@@ -155,11 +156,53 @@ async function route(req, res) {
     if (act === "start") { if (!p.clips.length) throw new Bad("Add a video first"); if (p.plan) throw new Bad("Already edited", 409); firstEdit(p); return json(res, 200, view(p)); }
     if (!p.plan) throw new Bad("This video isn't ready yet", 409);
     if (act === "message") { const t = text(b.text, 2000); if (!t) throw new Bad("Write what you want to change"); change(p, t, Number.isFinite(b.at) ? b.at : null); return json(res, 200, view(p)); }
-    if (act === "undo") { const before = p.history.pop(); if (!before) throw new Bad("Nothing to undo"); tweak(p, before, false); return json(res, 200, view(p)); }
+    if (act === "undo") {
+      const before = p.history.pop(); if (!before) throw new Bad("Nothing to undo");
+      if (before.__footage) {
+        const bak = join(dirOf(p), "source-before-cut.mp4");
+        if (!existsSync(bak)) throw new Bad("I can't put that cut back", 409);
+        work(p, async (step) => {
+          step("Putting the cut back");
+          copyFileSync(bak, join(dirOf(p), "source.mp4"));
+          rmSync(bak, { force: true });
+          p.video = before.video; p.words = before.words;
+          await usePlan(p, before.plan);
+        });
+        return json(res, 200, view(p));
+      }
+      tweak(p, before, false); return json(res, 200, view(p));
+    }
     if (act === "style") { if (!CARD_STYLES.includes(b.style)) throw new Bad("I don't know that style");
       if (b.style !== (p.plan.card_style || "glow")) tweak(p, { ...p.plan, card_style: b.style }, true); return json(res, 200, view(p)); }
     if (act === "remove") { const g = p.plan.graphics[b.index]; if (!g || b.rev !== p.rev) throw new Bad("That graphic is already gone", 409);
       tweak(p, { ...p.plan, graphics: p.plan.graphics.filter((x) => x !== g) }, true); return json(res, 200, view(p)); }
+    if (act === "transition") {
+      const at = Number(b.at), type = b.type;
+      if (!(at >= 0 && at < p.video.duration)) throw new Bad("That time is outside the video");
+      let transitions = (p.plan.transitions || []).filter((t) => Math.abs(t.at - at) > .4);
+      if (type != null && type !== "none") {
+        if (!TRANSITIONS.includes(type)) throw new Bad("I don't know that transition");
+        transitions.push({ at: Math.round(at * 100) / 100, type });
+        transitions = transitions.sort((a, c) => a.at - c.at).slice(0, 20);
+      }
+      tweak(p, { ...p.plan, transitions }, true); return json(res, 200, view(p));
+    }
+    if (act === "cut") {
+      const from = Number(b.from), to = Number(b.to);
+      if (![from, to].every(Number.isFinite) || to <= from) throw new Bad("Pick a stretch to cut out");
+      work(p, async (step) => {
+        step("Cutting your video");
+        const before = { __footage: true, plan: structuredClone(p.plan), video: structuredClone(p.video), words: structuredClone(p.words) };
+        const video = await cutSource(dirOf(p), p.video, from, to);
+        const { plan, words } = afterCut(p.plan, p.words, video.cut.from, video.cut.to, video.duration);
+        step("Watching your video");
+        p.words = words; p.video = { width: video.width, height: video.height, duration: video.duration, joins: video.joins, stills: await look(dirOf(p), video) };
+        step("Updating"); await usePlan(p, plan);
+        p.history.push(before); if (p.history.length > 30) p.history.shift();
+        say(p, "app", `I cut out ${video.cut.from.toFixed(1)}s to ${video.cut.to.toFixed(1)}s.`);
+      });
+      return json(res, 200, view(p));
+    }
     if (act === "download") { if (!["working", "done"].includes(p.download?.state)) download(p); return json(res, 200, view(p)); }
     throw new Bad("Not found", 404);
   }
