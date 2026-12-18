@@ -2,6 +2,24 @@ import 'package:flutter/material.dart';
 
 const paper = Color(0xFF0D0D0F), side = Color(0xFF141416), bubble = Color(0xFF1C1C20), hover = Color(0xFF26262B);
 const ink = Color(0xFFF2F2F2), soft = Color(0xFF9A9A9F), rule = Color(0xFF2E2E34), hot = Color(0xFFE04530);
+const gold = Color(0xFFF2B705), onGold = Color(0xFF1A1300), good = Color(0xFF5CE08F); // plans and credits
+
+/// The app's mark: a play button on a warm tile.
+class AppMark extends StatelessWidget {
+  const AppMark({super.key, this.size = 32});
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF5A52), Color(0xFFFF9A3C)]),
+      borderRadius: BorderRadius.circular(size * .3),
+      boxShadow: [BoxShadow(color: const Color(0xFFFF5A52).withValues(alpha: .35), blurRadius: 12, offset: const Offset(0, 4), spreadRadius: -4)],
+    ),
+    child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: size * .66),
+  );
+}
 
 /// The chat column never gets wider than this, so lines stay easy to read.
 const readable = 768.0;

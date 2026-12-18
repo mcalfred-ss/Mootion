@@ -59,3 +59,15 @@ test("a morph joins two graphics without a gap; titles, far-away and too short o
   for (const r of [m({ type: "title", heading: "Hi", items: [] }), m({}, { at: 9, out: 12 })]) assert.equal(r[1].morph, false);
   assert.equal(clean({ graphics: [g({ morph: true })] }).graphics[0].morph, false);
 });
+
+test("a change keeps the graphics it names, adds the new ones, and drops the rest", async () => {
+  const { applyChange, CHANGE_SCHEMA } = await import("../server/plan.mjs");
+  const now = clean({ graphics: [g({ at: 1, out: 3 }), g({ at: 6, out: 9, morph: false }), g({ at: 12, out: 15 })] });
+  const { graphics, ...settings } = now;
+  const answer = { ...settings, captions: "bold", keep_graphics: [2, 0, 0, 7, -1], new_graphics: [g({ at: 6, out: 10, heading: "Changed" })] };
+  const next = cleanPlan(applyChange(now, answer), video);
+  assert.equal(next.captions, "bold");
+  assert.deepEqual(next.graphics.map((x) => [x.at, x.out]), [[1, 3], [6, 10], [12, 15]]); // 1 was rewritten, 0 and 2 stayed; bad numbers are ignored
+  assert.deepEqual(next.graphics[0], now.graphics[0]);
+  assert.ok(!("graphics" in CHANGE_SCHEMA.properties) && CHANGE_SCHEMA.required.includes("keep_graphics"));
+});

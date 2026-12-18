@@ -15,6 +15,11 @@ iframe { position:absolute; left:0; top:0; border:0; transform-origin:0 0; point
 #big { position:absolute; inset:0; margin:auto; width:60px; height:60px; border-radius:50%; background:rgba(20,20,22,.42); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); display:grid; place-items:center; pointer-events:none; }
 #big svg { width:24px; margin-left:4px; fill:#fff; }
 .playing #big { display:none; }
+#stuck { position:absolute; inset:auto 12px 12px; padding:12px 14px; border-radius:16px; background:rgba(13,13,15,.88); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); font-size:13.5px; line-height:1.4; display:none; cursor:pointer; }
+#stuck b { display:block; font-size:14.5px; margin-bottom:2px; }
+#stuck u { color:#ff7a5c; text-decoration:none; font-weight:600; }
+.stuck #stuck { display:block; }
+.stuck #big { display:none; }
 #bar { display:flex; align-items:center; gap:8px; max-width:100%; padding:0 10px 4px 2px; }
 #play { width:44px; height:44px; border:0; background:none; color:inherit; cursor:pointer; padding:11px; }
 #play svg { width:22px; height:22px; fill:currentColor; display:block; }
@@ -36,6 +41,7 @@ iframe { position:absolute; left:0; top:0; border:0; transform-origin:0 0; point
   <video id="video" playsinline preload="auto"></video>
   <iframe id="stage" title="Graphics" tabindex="-1" src="/engine/stage.html"></iframe>
   <div id="big"><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></div>
+  <div id="stuck" role="alert"><b>Your video stopped loading</b>A download manager (like IDM or ABDM) may be blocking it. Turn it off for this site, then <u>tap here to try again</u>.</div>
 </div></div>
 <div id="bar">
   <button id="play" aria-label="Play"></button>

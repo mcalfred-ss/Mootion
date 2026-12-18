@@ -3,10 +3,11 @@ import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync } from "node:fs";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+if (existsSync(join(ROOT, ".env"))) process.loadEnvFile(join(ROOT, ".env")); // secrets such as ANTHROPIC_API_KEY (never committed); real environment variables win
 export const NAME = "Mootion";                     // the product name, shown everywhere
 export const PORT = Number(process.env.PORT || 4321);
 export const HOST = process.env.HOST || "127.0.0.1";   // this computer only; there are no accounts yet, so don't open it to the internet
-export const DATA = join(ROOT, "data");            // one folder per customer video
+export const DATA = process.env.MOOTION_DATA || join(ROOT, "data"); // one folder per customer video (tests use their own)
 export const TMP = join(ROOT, ".tmp");
 export const FPS = 30;
 export const MAX_SECONDS = Number(process.env.MAX_SECONDS || 180);

@@ -22,12 +22,13 @@ enum _MobileTab { prompt, edit }
 
 enum _Lane { video, audio, text, motion }
 
+/// "set:" choices the app switches itself (free, instant); the others go to Claude.
 const _captionChoices = [
-  (icon: Icons.subtitles_outlined, title: 'Soft reveal', about: 'Words appear as they are spoken', ask: 'Use soft reveal captions that appear as the words are spoken.'),
-  (icon: Icons.text_fields_rounded, title: 'Bold captions', about: 'Heavy capitals, spoken word coloured', ask: 'Use bold capital captions with the spoken word coloured.'),
+  (icon: Icons.subtitles_outlined, title: 'Soft reveal', about: 'Words appear as they are spoken', ask: 'set:reveal'),
+  (icon: Icons.text_fields_rounded, title: 'Bold captions', about: 'Heavy capitals, spoken word coloured', ask: 'set:bold'),
   (icon: Icons.format_size_rounded, title: 'Bigger and clearer', about: 'Keep the same style, easier to read', ask: 'Make the captions bigger and clearer.'),
   (icon: Icons.spellcheck_rounded, title: 'Fix wrong words', about: 'Correct names and misheard speech', ask: 'Fix any wrong words in the captions, especially names.'),
-  (icon: Icons.subtitles_off_outlined, title: 'No captions', about: 'Take all captions off', ask: 'Remove all captions from the video.'),
+  (icon: Icons.subtitles_off_outlined, title: 'No captions', about: 'Take all captions off', ask: 'set:none'),
 ];
 
 const _transitionChoices = [
@@ -87,6 +88,7 @@ class _ProjectPageState extends State<ProjectPage> {
   }
 
   void _take(Project p) {
+    if (p.working != _p?.working) loadAccount().ignore(); // an edit took credits, or gave them back
     final talked = p.chat.length != _p?.chat.length || p.working != _p?.working;
     final justDone = p.edited && _p != null && !_p!.edited; // stay on Prompt; the small preview opens Edit
     setState(() {
@@ -133,8 +135,8 @@ class _ProjectPageState extends State<ProjectPage> {
     if (_p!.working || _sent != null) return;
     final files = [for (final f in _photos) ('photo', f), if (_logo case final f?) ('logo', f), if (_music case final f?) ('track', f)];
     var t = _text.text.trim();
-    if (t.isEmpty) t = [if (_photos.isNotEmpty) _photos.length == 1 ? 'Use the picture I added.' : 'Use the pictures I added.', if (_logo != null) 'Use the logo I added.', if (_music != null) 'Use the music I added.'].join(' ');
-    if (t.isEmpty) return;
+    if (t.isEmpty && _photos.isNotEmpty) t = _photos.length == 1 ? 'Use the picture I added.' : 'Use the pictures I added.';
+    if (t.isEmpty && files.isEmpty) return;
     final typed = _text.text;
     _text.clear();
     var ok = false;
@@ -150,7 +152,15 @@ class _ProjectPageState extends State<ProjectPage> {
       }
       if (!mounted) return;
       setState(() => _sent = null);
-      ok = await _ask(t);
+      // music and a logo: the app switches them on itself, never Claude (free)
+      final settings = {if (files.any((f) => f.$1 == 'track')) 'music': 'customer_track', if (files.any((f) => f.$1 == 'logo')) 'show_brand': true};
+      ok = true;
+      if (settings.isNotEmpty) {
+        ok = await _act('set', settings);
+        if (ok && mounted) setState(() => _logo = _music = null); // done; trying the message again must not add them twice
+      }
+      // only words or pictures go to Claude
+      if (ok && t.isNotEmpty) ok = await _ask(t);
     } catch (e) {
       _sent = null;
       _fail(e);
@@ -218,7 +228,8 @@ class _ProjectPageState extends State<ProjectPage> {
     final ask = await _sheet<String>('Captions', [
       for (final o in _captionChoices) (icon: o.icon, title: o.title, about: o.about, value: o.ask),
     ]);
-    if (ask != null && mounted) await _toolAsk(ask);
+    if (ask == null || !mounted) return;
+    ask.startsWith('set:') ? await _act('set', {'captions': ask.substring(4)}) : await _toolAsk(ask);
   }
 
   Future<void> _pickTransition() async {
@@ -231,7 +242,7 @@ class _ProjectPageState extends State<ProjectPage> {
 
   Future<void> _pickCut() async {
     final p = _p;
-    if (p == null || p.duration <= 0) return;
+    if (p == null || p.duration < 1.5) return;
     final at = _time.clamp(0.2, p.duration - 0.2);
     final choice = await _sheet<({double from, double to})>('Cut at ${clock(_time)}', [
       (icon: Icons.vertical_align_top, title: 'Remove before here', about: 'Keep from this moment to the end', value: (from: 0.0, to: at)),
@@ -434,7 +445,7 @@ class _ProjectPageState extends State<ProjectPage> {
   void _pickLane(_Lane lane, {int? clip, double? seek}) {
     setState(() {
       _lane = lane;
-      _clip = lane == _Lane.motion ? clip : null;
+      _clip = clip; // a title on the text lane or a graphic on the motion lane
     });
     if (seek != null) _seekTo(seek);
   }
@@ -515,25 +526,29 @@ class _ProjectPageState extends State<ProjectPage> {
 
   Widget _timeRuler(double duration, double pps) {
     final step = duration > 60 ? 10.0 : duration > 20 ? 5.0 : 2.0;
-    return SizedBox(
-      height: 22,
-      child: Stack(
-        children: [
-          for (var t = 0.0; t <= duration + .01; t += step)
-            Positioned(
-              left: t * pps,
-              top: 4,
-              child: Text('${t.round()}s', style: const TextStyle(fontSize: 10, color: _tlMute, fontFeatures: [FontFeature.tabularFigures()])),
-            ),
-        ],
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (d) => _seekTo(d.localPosition.dx / pps),
+      child: SizedBox(
+        height: 22,
+        child: Stack(
+          children: [
+            for (var t = 0.0; t <= duration + .01; t += step)
+              Positioned(
+                left: t * pps,
+                top: 4,
+                child: Text('${t.round()}s', style: const TextStyle(fontSize: 10, color: _tlMute, fontFeatures: [FontFeature.tabularFigures()])),
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  BoxDecoration _laneBox(_Lane lane) => BoxDecoration(
-    color: _tlTrack,
+  BoxDecoration _laneBox(_Lane lane, {Color? fill = _tlTrack}) => BoxDecoration(
+    color: fill,
     borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: _lane == lane ? _tlPlay : const Color(0xFF2A2A30), width: _lane == lane ? 1.5 : 1),
+    border: Border.all(color: _lane == lane ? _tlPlay : const Color(0xFF2A2A30), width: _lane == lane ? 2 : 1),
   );
 
   Widget _videoTrack(Project p, double duration, double pps) {
@@ -546,7 +561,8 @@ class _ProjectPageState extends State<ProjectPage> {
         child: SizedBox(
           height: 48,
           child: DecoratedBox(
-            decoration: _laneBox(_Lane.video),
+            decoration: _laneBox(_Lane.video, fill: null),
+            position: DecorationPosition.foreground, // the stills would hide the outline
             child: ClipRRect(
               borderRadius: BorderRadius.circular(7),
               child: Row(
@@ -582,7 +598,6 @@ class _ProjectPageState extends State<ProjectPage> {
       padding: const EdgeInsets.only(bottom: 6),
       child: GestureDetector(
         onTapDown: (d) => _pickLane(_Lane.audio, seek: d.localPosition.dx / pps),
-        onDoubleTap: _toolMusic,
         child: SizedBox(
           height: 36,
           child: DecoratedBox(
@@ -596,7 +611,7 @@ class _ProjectPageState extends State<ProjectPage> {
                       Positioned(left: 10, top: 0, bottom: 0, child: Center(child: Text(label, style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)))),
                     ],
                   )
-                : const Center(child: Text('No audio · tap Audio tool', style: TextStyle(fontSize: 11, color: _tlMute))),
+                : const Center(child: Text('No sound yet · tap Audio below', style: TextStyle(fontSize: 11, color: _tlMute))),
           ),
         ),
       ),
@@ -634,8 +649,7 @@ class _ProjectPageState extends State<ProjectPage> {
       padding: const EdgeInsets.only(bottom: 6),
       child: GestureDetector(
         onTapDown: (d) => _pickLane(_Lane.text, seek: d.localPosition.dx / pps),
-        onDoubleTap: _pickCaptions,
-        child: _capsuleLane(_Lane.text, caps, pps, empty: 'No text · tap Captions'),
+        child: _capsuleLane(_Lane.text, caps, pps, empty: 'No captions · tap Captions below'),
       ),
     );
   }
@@ -660,7 +674,7 @@ class _ProjectPageState extends State<ProjectPage> {
           at: t.at,
           out: (t.at + 1.2).clamp(0.0, duration).toDouble(),
           kind: 'Transition',
-          name: t.type,
+          name: t.type.isEmpty ? t.type : t.type[0].toUpperCase() + t.type.substring(1),
           tint: const Color(0xFFC47AFF),
           on: _lane == _Lane.motion && _clip == null && (_time - t.at).abs() < .6,
           onTap: () => _pickLane(_Lane.motion, seek: t.at),
@@ -669,8 +683,7 @@ class _ProjectPageState extends State<ProjectPage> {
     ];
     return GestureDetector(
       onTapDown: (d) => _pickLane(_Lane.motion, seek: d.localPosition.dx / pps),
-      onDoubleTap: _pickTransition,
-      child: _capsuleLane(_Lane.motion, caps, pps, empty: 'No motions · add cards or transitions'),
+      child: _capsuleLane(_Lane.motion, caps, pps, empty: 'No graphics yet · ask for some, or tap Transition'),
     );
   }
 

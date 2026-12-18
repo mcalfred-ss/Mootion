@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mootion/api.dart';
+import 'package:mootion/look.dart';
 import 'package:mootion/main.dart';
+import 'package:mootion/plans_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -31,6 +34,54 @@ void main() {
     await t.tap(find.byTooltip('Your videos'));
     await t.pumpAndSettle();
     expect(find.text('Old clip'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the list shows credits, and the plans page fits a small phone', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final plans = jsonDecode(File('../plans.json').readAsStringSync()) as Map<String, dynamic>;
+    final payg = plans['plans'][0];
+    final summary = {'plan': payg, 'billing': 'month', 'renews': '2027-01-18', 'periodStart': '2026-12-18', 'planLeft': 0, 'planTotal': 0, 'extraLeft': 19,
+      'creditsLeft': 19, 'usage': {}, 'config': plans, 'paymentsReady': false};
+    final asked = <String>[];
+    api = Api(MockClient((r) async {
+      asked.add('${r.method} ${r.url.path}');
+      if (r.url.path == '/api/account') return http.Response.bytes(utf8.encode(jsonEncode(summary)), 200); // GH₵ isn't Latin-1
+      return http.Response('[{"id":"a","title":"Old clip"}]', 200);
+    }));
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Your videos'));
+    await t.pumpAndSettle();
+    expect(find.text('19 credits left'), findsOneWidget);
+    expect(find.text('Get credits'), findsOneWidget);
+    await t.tap(find.text('Plans & credits'));
+    await t.pumpAndSettle();
+    expect(find.text('Enough for about 4 videos'), findsOneWidget);
+    await t.ensureVisible(find.text('Try Business'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Try Business'));
+    await t.pumpAndSettle();
+    expect(asked, contains('POST /api/account'));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('without the server counting credits, the plans page shows a preview with sample numbers', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    api = Api(MockClient((r) async => r.url.path == '/api/account' ? http.Response('{"error":"I can\'t find that video"}', 404) : http.Response('[]', 200)));
+    await t.pumpWidget(MaterialApp(theme: look, home: const PlansPage()));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Preview with sample numbers'), findsOneWidget);
+    expect(find.text('Enough for about 1 video'), findsOneWidget);
+    await t.ensureVisible(find.text('Starter'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Starter'));
+    await t.pumpAndSettle();
+    expect(find.text('Enough for about 8 videos'), findsOneWidget); // 4 + 30 credits
     expect(t.takeException(), isNull);
   });
 

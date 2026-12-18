@@ -17,7 +17,8 @@ async function load() {
   const r = await fetch("/api/projects/" + encodeURIComponent(id)); if (!r.ok) return;
   const p = await r.json(); if (!p.plan) return;
   const at = video.currentTime || 0, was = !video.paused; pause();
-  if (!project) video.src = `/files/${p.id}/source.mp4`;
+  const src = `/files/${p.id}/source.mp4?v=${p.footage || 0}`; // a new number after a cut or its undo
+  if (video.dataset.src !== src) { video.dataset.src = src; video.src = src; }
   fx.src = p.sound; seek.max = p.video.duration;
   const accent = [1, 3, 5].map((i) => parseInt(p.brand.color.slice(i, i + 2), 16)).join(","), part = (t) => t / p.video.duration * 100 + "%";
   $("marks").replaceChildren(...p.plan.graphics.map((g) => { const i = document.createElement("i"); i.className = g.position === "bottom" || g.mode === "cutaway" ? "b" : "";
@@ -47,13 +48,32 @@ function loop() {
   requestAnimationFrame(loop);
 }
 function go(t) { video.currentTime = t; fx.currentTime = t; paint(); }
-function play() { if (video.currentTime > video.duration - .05) go(0); fx.play().catch(() => {}); video.play().catch(() => {}); }   // both start inside the tap, or phones refuse the sound
-function pause() { video.pause(); fx.pause(); }
+function play() { want = true; if (video.currentTime > video.duration - .05) go(0); fx.play().catch(() => {}); video.play().catch(() => {}); }   // both start inside the tap, or phones refuse the sound
+function pause() { want = false; video.pause(); fx.pause(); }
+
+/* Self-repair. Download managers (IDM, ABDM...) grab video requests, and the video then waits for data forever.
+   When it is stuck for a few seconds, load it again from the same spot; after a few tries, tell the customer. */
+let want = false, stuckFor = 0, tries = 0, lastT = -1;
+function reloadVideo() {
+  if (!video.dataset.src) return;
+  const t = video.currentTime, was = want; tries++; stuckFor = 0;
+  video.addEventListener("loadedmetadata", () => { video.currentTime = t; if (was) { video.play().catch(() => {}); fx.play().catch(() => {}); } }, { once: true });
+  video.src = `${video.dataset.src}&try=${tries}`;     // a new address, so nothing cached or grabbed is used again
+}
+setInterval(() => {
+  const waiting = (want || video.seeking) && video.readyState < 3 && video.currentTime === lastT && !document.hidden;
+  lastT = video.currentTime;
+  if (!waiting) { if (video.readyState >= 3) { stuckFor = 0; tries = 0; document.body.classList.remove("stuck"); } return; }
+  if (++stuckFor < 4) return;
+  if (tries < 3) reloadVideo(); else document.body.classList.add("stuck");
+}, 1000);
+$("stuck").onclick = (e) => { e.stopPropagation(); document.body.classList.remove("stuck"); tries = 0; reloadVideo(); };
 const face = (on) => { document.body.classList.toggle("playing", on); $("play").innerHTML = on ? ICON.pause : ICON.play; $("play").setAttribute("aria-label", on ? "Pause" : "Play"); };
 video.onplay = () => { face(true); loop(); };
 video.onpause = () => { fx.pause(); face(false); paint(); tell({ time: video.currentTime }); };
 video.onseeked = () => { paint(); tell({ time: video.currentTime }); };
 video.onloadeddata = paint;
+video.onended = () => { want = false; };
 $("play").onclick = $("frame").onclick = () => video.paused ? play() : pause();
 seek.oninput = () => go(Number(seek.value));
 face(false); load();

@@ -1,15 +1,16 @@
 // The app's server: takes uploads, runs the editing steps, serves the pages.
 import { createServer } from "node:http";
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { randomBytes } from "node:crypto";
 import { extname, join, normalize, sep } from "node:path";
 import { BRAIN, DATA, HOST, MAX_SECONDS, MAX_UPLOAD, NAME, PORT, ROOT } from "./config.mjs";
-import { afterCut, cutSource, CustomerError, listen, look, makeSound, prepare, shrinkPicture } from "./media.mjs";
+import { afterCut, cutSource, CustomerError, listen, look, makeSound, move, prepare, shrinkPicture } from "./media.mjs";
 import { askForPlan } from "./claude.mjs";
+import { addPack, charge, price, record, refund, setPlan, summary } from "./account.mjs";
 import { changeRequest, context } from "./prompt.mjs";
-import { CARD_STYLES, cleanPlan, soundCues } from "./plan.mjs";
+import { applyChange, CARD_STYLES, cleanPlan, soundCues } from "./plan.mjs";
 import { renderVideo } from "./render.mjs";
 
 /* ---------- projects: one folder each, with project.json inside ---------- */
@@ -29,7 +30,8 @@ let line = Promise.resolve();
 const queued = (job) => (line = line.then(job, job));
 
 const say = (p, from, text, extra) => p.chat.push({ from, text, ...extra });
-function work(p, job) {
+/** credits: what was charged for this job, given back if it fails. */
+function work(p, job, credits = 0) {
   p.status = "working"; p.error = null; p.step = { name: "Waiting for my turn", part: 0 }; save(p);
   queued(async () => {
     if (!projects.has(p.id)) return;
@@ -37,6 +39,7 @@ function work(p, job) {
     catch (e) {
       if (!projects.has(p.id)) return;
       console.error(`[${p.id}]`, e.message);
+      if (credits) refund(credits);
       p.error = e instanceof CustomerError ? e.message : "Something went wrong on my side. Please try again."; p.status = p.plan ? "ready" : "error";
     }
     p.step = null; save(p);
@@ -49,8 +52,13 @@ async function usePlan(p, plan) {
   for (const f of readdirSync(dirOf(p))) if ((/^sound-\d+\.wav$/.test(f) && f !== p.sound) || /^final-\d+\.mp4$/.test(f)) rmSync(join(dirOf(p), f), { force: true });
 }
 async function think(p, ask) {
-  const started = Date.now();
-  const { plan, usage } = await askForPlan({ dir: dirOf(p), stills: p.video.stills, photos: p.photos, footage: context(p), ask });
+  const started = Date.now(), change = !!p.plan; // a change gets only what changed back, which costs much less
+  const answer = await askForPlan({ dir: dirOf(p), stills: p.video.stills, photos: p.photos, footage: context(p), ask, change });
+  const { usage } = answer, plan = change ? applyChange(p.plan, answer.plan) : answer.plan;
+  // the customer's own music and logo are switched on by the app, never by Claude, and Claude can't take them away
+  if (p.track && (!change || p.plan.music === "customer_track")) plan.music = "customer_track";
+  if (p.brand.logo && (!change || p.plan.show_brand)) plan.show_brand = true;
+  record(p.plan ? "change" : "first", usage);
   console.log(`[${p.id}] Claude answered in ${((Date.now() - started) / 1000).toFixed(0)} s`, JSON.stringify(usage));
   return cleanPlan(plan, { ...p.video, words: p.words, hasTrack: !!p.track,
     pictures: [...p.video.stills.map((s) => s.file), ...(p.photos || [])].map((f) => f.split(".")[0]) });
@@ -64,12 +72,17 @@ const firstEdit = (p) => work(p, async (step) => {
   step("Designing your graphics"); const plan = await think(p, "Make the first edit of this video." + (p.cardStyle ? ` The customer picked the card style "${p.cardStyle}".` : ""));
   if (p.cardStyle) plan.card_style = p.cardStyle;
   step("Making the sounds"); await usePlan(p, plan); p.history = []; say(p, "app", plan.reply);
-});
+}, price("first"));
 const change = (p, text, at) => { say(p, "user", text); work(p, async (step) => {
   step("Changing your video"); const before = p.plan, plan = await think(p, changeRequest(p, text, at));
-  step("Making the sounds"); await usePlan(p, plan); p.history.push(before); if (p.history.length > 30) p.history.shift(); say(p, "app", plan.reply);
-}); };
-const tweak = (p, plan, remember) => work(p, async (step) => { step("Updating"); const before = p.plan; await usePlan(p, plan); if (remember) p.history.push(before); });
+  step("Making the sounds"); await usePlan(p, plan); remember(p, before); say(p, "app", plan.reply);
+}, price("change")); };
+const tweak = (p, plan, undoable) => work(p, async (step) => { step("Updating"); const before = p.plan; await usePlan(p, plan); if (undoable) remember(p, before); });
+/** Undo steps: plans, or { footage } for a cut, which keeps the footage from before it. The oldest go after 30. */
+const remember = (p, before) => {
+  p.history.push(before);
+  while (p.history.length > 30) { const old = p.history.shift(); if (old.footage) rmSync(join(dirOf(p), old.footage), { force: true }); }
+};
 const TRANSITIONS = ["sweep", "flash", "dip", "zoom"];
 const download = (p) => {
   const rev = p.rev; p.download = { state: "working", part: 0 }; save(p);
@@ -125,7 +138,7 @@ async function upload(req, p, kind, name) {
   save(p);
 }
 
-const view = (p) => ({ id: p.id, status: p.status, step: p.step, error: p.error, title: p.title, brand: p.brand, video: p.video, words: p.words, plan: p.plan, photos: p.photos || [], rev: p.rev,
+const view = (p) => ({ id: p.id, status: p.status, step: p.step, error: p.error, title: p.title, brand: p.brand, video: p.video, words: p.words, plan: p.plan, photos: p.photos || [], rev: p.rev, footage: p.footage || 0,
   sound: p.sound && `/files/${p.id}/${p.sound}`, chat: p.chat, canUndo: !!p.history?.length, download: p.download, created: p.created });
 
 async function route(req, res) {
@@ -134,6 +147,12 @@ async function route(req, res) {
   if (!["GET", "HEAD"].includes(req.method) && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) throw new Bad("Not allowed", 403);
 
   if (parts[0] === "api") {
+    if (path === "/api/account" && req.method === "GET") return json(res, 200, summary());
+    if (path === "/api/account" && req.method === "POST") { // payments aren't connected: plans and packs are tried for free
+      const b = await body(req);
+      if (b.action === "plan") setPlan(b.plan, b.billing || "month"); else if (b.action === "pack") addPack(b.pack); else throw new Bad("Not found", 404);
+      return json(res, 200, summary());
+    }
     if (path === "/api/app") return json(res, 200, { name: NAME, brain: BRAIN, maxSeconds: MAX_SECONDS });
     if (path === "/api/projects" && req.method === "GET")
       return json(res, 200, [...projects.values()].filter((p) => p.status !== "new").sort((a, b) => b.created - a.created).map((p) => ({ id: p.id, title: p.title, status: p.status, created: p.created, still: p.video ? `/files/${p.id}/still-0.jpg` : null })));
@@ -153,24 +172,31 @@ async function route(req, res) {
     if (req.method !== "POST") throw new Bad("Not found", 404);
     const b = await body(req);
     if (p.status === "working") throw new Bad("I'm still working on your last request", 409);
-    if (act === "start") { if (!p.clips.length) throw new Bad("Add a video first"); if (p.plan) throw new Bad("Already edited", 409); firstEdit(p); return json(res, 200, view(p)); }
+    if (act === "start") { if (!p.clips.length) throw new Bad("Add a video first"); if (p.plan) throw new Bad("Already edited", 409); charge(price("first")); firstEdit(p); return json(res, 200, view(p)); }
     if (!p.plan) throw new Bad("This video isn't ready yet", 409);
-    if (act === "message") { const t = text(b.text, 2000); if (!t) throw new Bad("Write what you want to change"); change(p, t, Number.isFinite(b.at) ? b.at : null); return json(res, 200, view(p)); }
+    if (act === "message") { const t = text(b.text, 2000); if (!t) throw new Bad("Write what you want to change"); charge(price("change")); change(p, t, Number.isFinite(b.at) ? b.at : null); return json(res, 200, view(p)); }
     if (act === "undo") {
-      const before = p.history.pop(); if (!before) throw new Bad("Nothing to undo");
-      if (before.__footage) {
-        const bak = join(dirOf(p), "source-before-cut.mp4");
-        if (!existsSync(bak)) throw new Bad("I can't put that cut back", 409);
-        work(p, async (step) => {
-          step("Putting the cut back");
-          copyFileSync(bak, join(dirOf(p), "source.mp4"));
-          rmSync(bak, { force: true });
-          p.video = before.video; p.words = before.words;
-          await usePlan(p, before.plan);
-        });
-        return json(res, 200, view(p));
-      }
-      tweak(p, before, false); return json(res, 200, view(p));
+      const before = p.history.at(-1); if (!before) throw new Bad("Nothing to undo");
+      if (!before.footage) { p.history.pop(); tweak(p, before, false); return json(res, 200, view(p)); }
+      const kept = join(dirOf(p), before.footage);
+      if (!existsSync(kept)) { p.history.pop(); throw new Bad("I can't put that cut back", 409); }
+      p.history.pop();
+      work(p, async (step) => {
+        step("Putting the cut back");
+        await move(kept, join(dirOf(p), "source.mp4")); p.footage = (p.footage || 0) + 1;
+        p.words = before.words; p.video = { ...before.video, stills: await look(dirOf(p), before.video) };
+        await usePlan(p, before.plan);
+      });
+      return json(res, 200, view(p));
+    }
+    if (act === "set") { // simple settings the app changes itself, without asking Claude (free)
+      const next = { ...p.plan };
+      if (b.captions !== undefined) { if (!["reveal", "bold", "none"].includes(b.captions)) throw new Bad("I don't know that caption style"); next.captions = b.captions; }
+      if (b.music !== undefined) { if (!["none", "soft_beat", "calm", "customer_track"].includes(b.music)) throw new Bad("I don't know that music");
+        if (b.music === "customer_track" && !p.track) throw new Bad("Add your music first"); next.music = b.music; }
+      if (b.show_brand !== undefined) next.show_brand = b.show_brand === true;
+      if (JSON.stringify(next) !== JSON.stringify(p.plan)) tweak(p, next, true);
+      return json(res, 200, view(p));
     }
     if (act === "style") { if (!CARD_STYLES.includes(b.style)) throw new Bad("I don't know that style");
       if (b.style !== (p.plan.card_style || "glow")) tweak(p, { ...p.plan, card_style: b.style }, true); return json(res, 200, view(p)); }
@@ -189,17 +215,17 @@ async function route(req, res) {
     }
     if (act === "cut") {
       const from = Number(b.from), to = Number(b.to);
-      if (![from, to].every(Number.isFinite) || to <= from) throw new Bad("Pick a stretch to cut out");
+      if (![from, to].every(Number.isFinite) || to <= from) throw new Bad("Pick a part to cut out");
       work(p, async (step) => {
         step("Cutting your video");
-        const before = { __footage: true, plan: structuredClone(p.plan), video: structuredClone(p.video), words: structuredClone(p.words) };
-        const video = await cutSource(dirOf(p), p.video, from, to);
-        const { plan, words } = afterCut(p.plan, p.words, video.cut.from, video.cut.to, video.duration);
-        step("Watching your video");
-        p.words = words; p.video = { width: video.width, height: video.height, duration: video.duration, joins: video.joins, stills: await look(dirOf(p), video) };
-        step("Updating"); await usePlan(p, plan);
-        p.history.push(before); if (p.history.length > 30) p.history.shift();
-        say(p, "app", `I cut out ${video.cut.from.toFixed(1)}s to ${video.cut.to.toFixed(1)}s.`);
+        const keep = `source-before-cut-${randomBytes(4).toString("hex")}.mp4`;
+        const before = { footage: keep, plan: p.plan, video: p.video, words: p.words };
+        const video = await cutSource(dirOf(p), p.video, from, to, keep);
+        const { plan, words } = afterCut(p.plan, p.words, video.cut.from, video.cut.to);
+        p.footage = (p.footage || 0) + 1; p.words = words;
+        step("Watching your video"); p.video = { width: video.width, height: video.height, duration: video.duration, joins: video.joins, stills: await look(dirOf(p), video) };
+        step("Updating"); await usePlan(p, plan); remember(p, before);
+        say(p, "app", `I cut out the part from ${video.cut.from.toFixed(1)} to ${video.cut.to.toFixed(1)} seconds. Tap Undo to put it back.`);
       });
       return json(res, 200, view(p));
     }

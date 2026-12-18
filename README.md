@@ -14,6 +14,8 @@ People add a video, say what they want in plain words, and Claude adds motion gr
 
 **Morph.** A graphic with `morph: true` grows out of the one before it (`morph()` in `engine/stage.js`): the empty card travels and changes shape, the icon flies, the words swap. `cleanPlan` closes the gap between the two.
 
+**Plans and credits.** Prices, credits per action and top-ups live in `plans.json` (draft, Ghana cedis). `server/account.mjs` keeps the plan and credits in `data/account.json` and logs what every Claude call really cost to `data/usage.jsonl`, so prices can be set from real costs. The first edit and each chat change take credits; failed edits give them back. Payments aren't connected: plans and top-ups can be tried for free.
+
 How a video is made: join and clean the clips (ffmpeg) → speech to text with word times → a few stills → Claude returns an *edit plan* (data, not code) →
 the same page draws it live in the app and, on Download, frame by frame into the MP4.
 

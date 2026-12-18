@@ -46,6 +46,8 @@ class Graphic {
     'fan': 'Fan',
     'flow': 'Flow',
     'before_after': 'Compare',
+    'checklist': 'Checklist',
+    'title': 'Title',
   };
 }
 
@@ -92,6 +94,22 @@ class Project {
 }
 
 typedef Recent = ({String id, String title, String? still});
+
+/// The customer's plan and credits, with the prices from the server's plans.json.
+class Account {
+  Account(this.j);
+  final Map<String, dynamic> j;
+  Map<String, dynamic> get config => j['config'];
+  List<Map<String, dynamic>> get plans => [for (final p in config['plans']) p as Map<String, dynamic>];
+  Map<String, dynamic> get plan => j['plan'];
+  bool get yearly => j['billing'] == 'year';
+  bool get onTop => plan['id'] == plans.last['id'];
+  int get left => j['creditsLeft'] as int;
+  int get planLeft => j['planLeft'] as int;
+  int get planTotal => j['planTotal'] as int;
+  int get extraLeft => j['extraLeft'] as int;
+  DateTime get renews => DateTime.parse(j['renews']);
+}
 
 class Api {
   Api([http.Client? client]) : _http = client ?? http.Client();
@@ -140,6 +158,8 @@ class Api {
   Future<Project> act(String id, String what, [Map<String, Object?> data = const {}]) async =>
       Project(await _call('POST', '/projects/$id/$what', data));
   Future<void> delete(String id) => _call('DELETE', '/projects/$id');
+  Future<Account> account() async => Account(await _call('GET', '/account'));
+  Future<Account> changeAccount(Map<String, Object?> what) async => Account(await _call('POST', '/account', what));
 
   Future<void> upload(String id, String kind, PlatformFile file, void Function(int bytes) onSent) async {
     final to = link('/api/projects/$id/files').replace(queryParameters: {'kind': kind, 'name': file.name});

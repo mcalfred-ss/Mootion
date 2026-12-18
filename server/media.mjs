@@ -1,6 +1,6 @@
 // Everything that touches the customer's footage before editing: check it, make it uniform, listen to it, look at it.
 import { join } from "node:path";
-import { copyFileSync, readFileSync, writeFileSync, rmSync, renameSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync, rmSync, renameSync } from "node:fs";
 import { run } from "./run.mjs";
 import { FPS, MAX_SECONDS, PYTHON, ROOT } from "./config.mjs";
 
@@ -83,66 +83,78 @@ export async function makeSound(dir, project, cues, out) {
 
 const r2 = (x) => Math.round(x * 100) / 100;
 
-/** Cuts a stretch out of source.mp4 and returns the new video size/duration (stills are rebuilt by the caller). */
-export async function cutSource(dir, video, from, to) {
+/** Renames a file. On Windows a virus scanner can hold a new video for a moment, so it tries again for a few seconds. */
+export async function move(from, to) {
+  for (let i = 0; ; i++) {
+    try { return renameSync(from, to); }
+    catch (e) { if (i >= 25 || !["EBUSY", "EPERM", "EACCES"].includes(e.code)) throw e; await new Promise((r) => setTimeout(r, 200)); }
+  }
+}
+
+/** Cuts the stretch from..to out of source.mp4. The footage before the cut is kept as `keep`, so the cut can be undone. */
+export async function cutSource(dir, video, from, to, keep) {
   const d = video.duration;
   from = r2(Math.max(0, Math.min(from, d)));
   to = r2(Math.max(0, Math.min(to, d)));
-  if (to - from < .35) throw new CustomerError("That cut is too short. Drag a bit further, or pick another spot.");
+  if (to - from < .35) throw new CustomerError("That cut is too short. Pick a longer part to take out.");
   if (from < .12) from = 0;
   if (d - to < .12) to = d;
   const parts = [];
-  if (from > .05) parts.push([0, from]);
-  if (to < d - .05) parts.push([to, d]);
-  if (!parts.length) throw new CustomerError("That would remove the whole video.");
-  if (parts.length === 1 && parts[0][0] === 0 && Math.abs(parts[0][1] - d) < .05) throw new CustomerError("That would remove the whole video.");
+  if (from > 0) parts.push([0, from]);
+  if (to < d) parts.push([to, d]);
+  const duration = r2(parts.reduce((s, [a, b]) => s + (b - a), 0));
+  if (duration < 1) throw new CustomerError("That would take out almost all of the video.");
 
-  const src = join(dir, "source.mp4"), bak = join(dir, "source-before-cut.mp4"), out = join(dir, "source-cut.mp4");
-  copyFileSync(src, bak); // one-step undo of the cut
-  if (parts.length === 1) {
-    const [a, b] = parts[0], len = r2(b - a);
-    await run("ffmpeg", ["-y", "-loglevel", "error", "-ss", a.toFixed(2), "-i", src, "-t", len.toFixed(2),
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out]);
-  } else {
-    const [[a0, b0], [a1, b1]] = parts, l0 = r2(b0 - a0), l1 = r2(b1 - a1);
-    await run("ffmpeg", ["-y", "-loglevel", "error",
-      "-ss", a0.toFixed(2), "-t", l0.toFixed(2), "-i", src, "-ss", a1.toFixed(2), "-t", l1.toFixed(2), "-i", src,
-      "-filter_complex", "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out]);
+  const src = join(dir, "source.mp4"), bak = join(dir, keep), out = join(dir, "source-cut.mp4");
+  if (!existsSync(src) && existsSync(out)) await move(out, src); // a cut that stopped midway left the new file as source-cut.mp4
+  if (!existsSync(src)) throw new CustomerError("I can't find the video to cut. Please upload it again.");
+  const encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-g", String(FPS), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out];
+  await move(src, bak);
+  try {
+    if (parts.length === 1) {
+      const [a, b] = parts[0];
+      await run("ffmpeg", ["-y", "-loglevel", "error", "-ss", a.toFixed(2), "-t", r2(b - a).toFixed(2), "-i", bak, ...encode]);
+    } else {
+      const [[a0, b0], [a1, b1]] = parts;
+      await run("ffmpeg", ["-y", "-loglevel", "error",
+        "-ss", a0.toFixed(2), "-t", r2(b0 - a0).toFixed(2), "-i", bak, "-ss", a1.toFixed(2), "-t", r2(b1 - a1).toFixed(2), "-i", bak,
+        "-filter_complex", "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]", "-map", "[v]", "-map", "[a]", ...encode]);
+    }
+    await move(out, src);
+  } catch (e) {
+    if (!existsSync(src)) await move(bak, src).catch(() => copyFileSync(bak, src)); // the footage must come back first
+    rmSync(out, { force: true, maxRetries: 10 });
+    rmSync(bak, { force: true, maxRetries: 10 });
+    throw e;
   }
-  renameSync(out, src);
-  const gap = to - from, duration = r2(parts.reduce((s, [a, b]) => s + (b - a), 0));
-  const joins = (video.joins || []).filter((t) => t < from || t >= to).map((t) => r2(t < from ? t : t - gap));
-  return { width: video.width, height: video.height, duration, joins, cut: { from, to, gap } };
+  const gap = to - from;
+  const joins = (video.joins || []).filter((t) => t < from || t >= to).map((t) => r2(t < from ? t : t - gap)).filter((t) => t > 0 && t < duration);
+  return { width: video.width, height: video.height, duration, joins, cut: { from, to } };
 }
 
-/** Moves times after a cut; drops anything that lived only inside the removed stretch. */
-export function afterCut(plan, words, from, to, duration) {
+/** Moves every time in the plan and the words after a cut; drops what lived only inside the removed stretch. */
+export function afterCut(plan, words, from, to) {
   const gap = to - from;
   const map = (t) => (t < from ? t : t >= to ? r2(t - gap) : null);
   const span = (at, out) => {
     const a = map(at), b = map(out);
-    if (a == null && b == null) return null;
-    if (a == null) return { at: 0, out: b };
-    if (b == null) return { at: a, out: r2(from) }; // started before the cut, ended inside it
-    return { at: a, out: b };
+    if (a == null && b == null) return at < from && out >= to ? { at, out: r2(out - gap) } : null; // only spans the cut: keep the outside parts
+    return { at: a ?? r2(from), out: b ?? r2(from) }; // a start or end inside the cut moves to the cut point
   };
-  const graphics = (plan.graphics || []).map((g) => {
+  let graphics = (plan.graphics || []).map((g) => {
     const s = span(g.at, g.out); if (!s || s.out - s.at < .8) return null;
-    const items = (g.items || []).map((i) => {
-      const t = map(i.at); return t == null ? null : { ...i, at: Math.min(Math.max(t, s.at), r2(s.out - .4)) };
-    }).filter(Boolean);
+    const items = (g.items || []).map((i) => ({ ...i, at: Math.min(Math.max(map(i.at) ?? s.at, s.at), r2(s.out - .4)) }));
     return { ...g, ...s, items };
   }).filter(Boolean);
-  const camera = (plan.camera || []).map((c) => {
-    const s = span(c.at, c.out); return s && s.out - s.at >= .2 ? { ...c, ...s } : null;
-  }).filter(Boolean);
-  const transitions = (plan.transitions || []).map((t) => {
-    const at = map(t.at); return at == null ? null : { ...t, at };
-  }).filter(Boolean);
-  const next = words.filter((w) => w.e <= from || w.s >= to).map((w) => w.s >= to ? { ...w, s: r2(w.s - gap), e: r2(w.e - gap) } : w);
-  return {
-    plan: { ...plan, graphics, camera, transitions },
-    words: next,
-  };
+  graphics = graphics.map((g, i) => (g.morph && graphics[i - 1]?.out !== g.at ? { ...g, morph: false } : g)); // a morph needs the card it grows out of
+  const camera = (plan.camera || []).map((c) => { const s = span(c.at, c.out); return s && s.out - s.at >= .2 ? { ...c, ...s } : null; }).filter(Boolean);
+  const transitions = (plan.transitions || []).map((t) => { const at = map(t.at); return at == null ? null : { ...t, at }; }).filter(Boolean);
+  // caption fixes point at word numbers, which change when words go
+  const number = new Map(), next = [];
+  words.forEach((w, i) => { if (w.e <= from || w.s >= to) { number.set(i, next.length); next.push(w.s >= to ? { ...w, s: r2(w.s - gap), e: r2(w.e - gap) } : w); } });
+  const caption_fixes = (plan.caption_fixes || []).flatMap((f) => {
+    const all = []; for (let i = f.from; i <= f.to; i++) all.push(number.get(i));
+    return all.every((n) => n != null) ? [{ ...f, from: all[0], to: all.at(-1) }] : [];
+  });
+  return { plan: { ...plan, graphics, camera, transitions, caption_fixes }, words: next };
 }

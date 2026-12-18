@@ -1,0 +1,37 @@
+{
+  "_note": "DRAFT prices for Ghana. Measured cost (Dec 2026, Claude API): first edit about US$0.10 (2 credits), a change about US$0.03 (1 credit), so a credit costs us at most about US$0.05. Payments aren't connected yet.",
+  "country": "Ghana",
+  "currency": "GHS",
+  "currencySymbol": "GHS ",
+  "payments": "Mobile Money (MTN MoMo, Telecel Cash, AirtelTigo Money) and cards",
+  "welcome": 4,
+  "creditsPerVideo": 4,
+  "packs": [
+    {"id": "starter", "name": "Starter", "credits": 30, "price": 50},
+    {"id": "popular", "name": "Popular", "credits": 70, "price": 100, "tag": "Most popular"},
+    {"id": "big", "name": "Big", "credits": 160, "price": 200, "tag": "Best value"}
+  ],
+  "plans": [
+    {
+      "id": "payg",
+      "name": "Pay as you go",
+      "price": 0,
+      "credits": 0,
+      "features": ["Buy credits only when you need them", "Credits you buy never run out"]
+    },
+    {
+      "id": "business",
+      "name": "Business",
+      "price": 300,
+      "yearly": 3000,
+      "yearlyCredits": 3600,
+      "credits": 300,
+      "features": ["300 credits every month", "About 75 videos a month", "Cheapest price per credit", "Add a pack any time in busy months"]
+    }
+  ],
+  "costs": [
+    {"action": "first", "label": "A new video (the first edit)", "credits": 2},
+    {"action": "change", "label": "Each change you ask for in the chat", "credits": 1}
+  ],
+  "free": ["Cut", "Transitions", "Card style", "Captions style", "Adding your music", "Adding your logo", "Undo", "Removing a graphic", "Downloading your video"]
+}

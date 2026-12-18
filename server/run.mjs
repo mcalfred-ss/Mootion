@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { TMP } from "./config.mjs";
 
-export const ENV = { ...process.env, TMP, TEMP: TMP, TMPDIR: TMP, PYTHONIOENCODING: "utf-8" };   // big temporary files stay next to the app
+// big temporary files stay next to the app; the Claude key stays in this process (ffmpeg, Python, Chrome and the Claude Code test path never need it)
+export const ENV = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^ANTHROPIC_(API_KEY|AUTH_TOKEN)$/.test(k))), TMP, TEMP: TMP, TMPDIR: TMP, PYTHONIOENCODING: "utf-8" };
 
 /** Runs a program and returns what it printed. `input` is text for it, or a function that feeds it. `onLine` sees each line of its messages. */
 export function run(cmd, args, { input, onLine, cwd, env = ENV } = {}) {

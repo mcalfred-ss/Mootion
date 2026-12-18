@@ -40,6 +40,21 @@ export const Plan = z.object({
 const { $schema, ...schema } = z.toJSONSchema(Plan);
 export const PLAN_SCHEMA = schema;
 
+/** A change: the small settings again, but only the graphics that are new or changed. Writing less makes a change cheaper. */
+export const Change = Plan.omit({ graphics: true }).extend({
+  keep_graphics: z.array(z.number()).describe("Numbers of the current graphics that stay exactly as they are"),
+  new_graphics: z.array(graphic).describe("Graphics that are new or changed, written in full"),
+});
+const { $schema: _, ...change } = z.toJSONSchema(Change);
+export const CHANGE_SCHEMA = change;
+
+/** Turns a change back into a whole plan: the kept graphics, in their old form, plus the new ones. */
+export function applyChange(current, raw) {
+  const { keep_graphics, new_graphics, ...rest } = Change.parse(raw);
+  const keep = [...new Set(keep_graphics.filter((i) => Number.isInteger(i) && i >= 0 && i < current.graphics.length))];
+  return { ...rest, graphics: [...keep.map((i) => current.graphics[i]), ...new_graphics] };
+}
+
 const clamp = (x, a, b) => Math.min(b, Math.max(a, Number.isFinite(x) ? x : a));
 const r2 = (x) => Math.round(x * 100) / 100;
 const cut = (s, n) => { s = s.replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
