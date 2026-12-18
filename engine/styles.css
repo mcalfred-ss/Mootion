@@ -1,0 +1,143 @@
+/* 1. The product, person and checklist cards.  2. The card styles a customer can pick: glow (kit.css as it is), clean, bold, fade, glass.
+   #stage[data-cards] says which. Per element: --c its colour, --on readable text on that colour, --deep a strong version of it (see stage.js). */
+:root { --ink:255,255,255; --on:var(--accent-on); --deep:var(--accent-deep); }
+
+.k-gauge { --c:var(--accent); }
+.k-pic { position:relative; flex:none; overflow:hidden; display:grid; place-items:center; background:rgba(var(--c),.16); }
+.k-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.k-btn { flex:none; max-width:250px; box-sizing:border-box; padding:16px 30px; border-radius:999px; font-size:27px; font-weight:700; white-space:nowrap; text-align:center;
+  background:rgb(var(--c)); color:rgb(var(--on)); }
+.k-product b, .k-profile b, .k-check b { display:block; font-weight:800; letter-spacing:-1px; line-height:1.12; white-space:nowrap; }
+.k-product p, .k-profile p { margin:0; color:rgba(var(--ink),.72); line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.k-product .pr { font-weight:800; letter-spacing:-1px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+.k-product.row { left:110px; width:860px; height:236px; box-sizing:border-box; padding:24px; border-radius:42px; display:flex; align-items:center; gap:30px; }
+.k-product.row .k-pic { width:184px; height:184px; border-radius:28px; }
+.k-product.row .tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.k-product.row b { font-size:42px; }
+.k-product.row p { font-size:26px; }
+.k-product.row .pr { font-size:44px; }
+
+.k-product.tall { width:520px; height:740px; box-sizing:border-box; padding:22px; border-radius:48px; display:flex; flex-direction:column; }
+.k-product.tall .k-pic { flex:1; min-height:0; border-radius:32px; }
+.k-product.tall .tx { flex:none; padding:26px 12px 8px; display:flex; flex-direction:column; gap:10px; }
+.k-product.tall b { font-size:46px; }
+.k-product.tall p { font-size:28px; }
+.k-product.tall .foot { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:12px; min-height:66px; }
+.k-product.tall .pr { font-size:50px; }
+
+.k-profile { left:110px; width:860px; box-sizing:border-box; padding:30px 36px; border-radius:46px; }
+.k-profile .who { display:flex; align-items:center; gap:30px; }
+.k-profile .k-pic { width:140px; height:140px; border-radius:50%; font-size:62px; font-weight:800; }
+.k-profile .tx { flex:1; min-width:0; }
+.k-profile b { font-size:50px; }
+.k-profile p { font-size:29px; margin-top:8px; }
+.k-profile .facts { display:flex; gap:20px; margin-top:26px; padding-top:24px; border-top:2px solid rgba(var(--ink),.14); }
+.k-profile .facts div { flex:1; min-width:0; }
+.k-profile .facts b { font-size:44px; font-variant-numeric:tabular-nums; }
+.k-profile .facts span { display:block; margin-top:4px; font-size:24px; color:rgba(var(--ink),.65); white-space:nowrap; }
+
+.k-check { left:110px; width:860px; box-sizing:border-box; padding:34px 40px 22px; border-radius:46px; }
+.k-check .hd { font-size:44px; height:76px; }
+.k-check .it { height:92px; display:flex; align-items:center; gap:26px; border-top:2px solid rgba(var(--ink),.1); }
+.k-check .it:first-child { border-top:0; }
+.k-check .box { width:52px; height:52px; flex:none; border-radius:50%; box-sizing:border-box; border:4px solid rgba(var(--ink),.35); position:relative; }
+.k-check .box i { position:absolute; inset:-4px; border-radius:50%; display:grid; place-items:center; background:rgb(var(--c)); }
+.k-check .box svg { width:34px; height:34px; stroke:rgb(var(--on)); fill:none; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }
+.k-check .it b { flex:1; min-width:0; font-size:38px; font-weight:700; letter-spacing:-.5px; }
+
+/* ---- what every style except glow shares: calm surfaces, no neon ---- */
+#stage:not([data-cards=glow]) {
+  :is(.k-glass, .k-row, .k-tl-card, .k-step, .k-chart, .k-gauge) { color:rgb(var(--ink)); box-shadow:0 30px 70px rgba(0,0,0,.34); }
+  :is(.k-glass, .k-step)::before, :is(.k-glass, .k-step)::after { display:none; }
+  .k-step { border-radius:40px; border:0; }
+  .k-step .n { background:none; color:rgb(var(--ink)); }
+  .k-step svg { stroke:rgb(var(--ink)); filter:none; }
+  .k-tl-card { clip-path:none; border-radius:32px; }
+  .k-tl-card b, .k-step .tx b { text-transform:none; letter-spacing:-.5px; }
+  .k-tl-line, .k-tl-node { box-shadow:none; }
+  .k-tl-node { background:rgb(var(--c)); color:rgb(var(--on)); border:0; }
+  .k-icon { box-shadow:none; }
+  .k-icon svg { filter:none; }
+  :is(.k-fan p, .k-stat .lbl, .k-stat .goal, .k-row .sb, .k-tl-card span, .k-step .tx span, .ba span, .k-chart .t, .k-chart .sub, .k-gauge .lbl) { color:rgba(var(--ink),.7); }
+  :is(.k-gauge .lbl b, .k-gauge .num, .k-row .val, .k-row.top .val, .k-stat .top) { color:rgb(var(--ink)); text-shadow:none; }
+  .k-stat .top svg { stroke:rgb(var(--ink)); }
+  .k-stat .bar { background:rgba(var(--ink),.16); }
+  .k-stat .bar i { box-shadow:none; }
+  .k-row { background:#17181d; border-color:rgba(255,255,255,.1); }
+  .k-gauge .glow, .k-chart .beam { display:none; }
+  .k-gauge line { stroke:rgba(var(--ink),.35); }
+  .k-gauge .nd { stroke:rgb(var(--ink)); }
+  .k-chart text { fill:rgba(var(--ink),.6); }
+  .k-chart .ln { stroke:rgb(var(--ink)); }
+  .k-chart .dot { fill:rgb(var(--ink)); }
+  .k-chart .big { text-shadow:none; }
+  .k-chart .tip { background:#fff; color:#121318; border:0; box-shadow:none; }
+  .k-title { text-shadow:0 4px 30px rgba(0,0,0,.55); }
+  .k-head b { text-shadow:none; }
+  .k-scene::after { display:none; }
+  .ba .strike { box-shadow:none; }
+}
+
+/* ---- clean: white cards, dark words ---- */
+#stage[data-cards=clean] {
+  :is(.k-glass, .k-row, .k-tl-card, .k-step, .k-chart, .k-gauge) { --ink:18,19,24; background:#fff; border:1px solid rgba(18,19,24,.07); }
+  .k-row.top { --ink:var(--on); background:rgb(var(--c)); }
+  .k-row .av { background:rgba(var(--ink),.08); border:0; }
+  .k-icon { background:rgb(var(--c)); border:1px solid rgba(18,19,24,.08); }
+  .k-icon svg { stroke:rgb(var(--on)); }
+  .k-btn, .k-chart .tip { background:#121318; color:#fff; }
+  .k-scene { background:#eceef2; }
+  .k-scene::before { opacity:.4; }
+  .k-scene ~ .col .k-title { color:#121318; text-shadow:none; }
+  .k-scene ~ .col .k-title small { color:rgba(18,19,24,.65); text-shadow:none; }
+  .k-head { color:#121318; }
+  .k-head span { color:rgba(18,19,24,.6); }
+  .k-scene ~ .col :is(.k-glass, .k-row, .k-tl-card, .k-step, .k-chart, .k-gauge) { box-shadow:0 30px 70px rgba(30,34,50,.16); }
+}
+#cap.reveal.ink .w { color:#121318; text-shadow:none; }
+
+/* ---- bold: solid colour with big soft shapes ---- */
+#stage[data-cards=bold] {
+  :is(.k-glass, .k-tl-card, .k-step, .k-chart, .k-gauge, .k-row.top) { --ink:var(--on); border:0;
+    background:radial-gradient(circle at 101% -8%, rgba(255,255,255,.2) 0 32%, transparent 32.4%), radial-gradient(circle at 84% 122%, rgba(255,255,255,.13) 0 38%, transparent 38.4%), rgb(var(--deep)); }
+  .k-icon { background:rgb(var(--on)); border:0; }
+  .k-icon svg { stroke:rgb(var(--deep)); }
+  .k-pic { background:rgba(var(--on),.16); }
+  .k-chart .b { fill:rgba(var(--on),.28); }
+  .k-btn, .k-chart .tip { background:rgb(var(--on)); color:rgb(var(--deep)); }
+  .k-check .box i { background:rgb(var(--on)); }
+  .k-check .box svg { stroke:rgb(var(--deep)); }
+  .k-stat .bar i, .ba .strike { background:rgb(var(--on)); }
+  .k-scene { background:color-mix(in srgb, rgb(var(--deep)) 20%, #0b0b10); }
+  .k-scene::before { display:none; }
+}
+
+/* ---- fade: black cards with the colour rising from a corner; photos fill the whole card ---- */
+#stage[data-cards=fade] {
+  :is(.k-glass, .k-tl-card, .k-step, .k-chart, .k-gauge, .k-row.top) { border:2px solid rgba(255,255,255,.13);
+    background:radial-gradient(62% 150% at 104% 118%, rgba(var(--c),.95), rgba(var(--c),.4) 45%, transparent 78%), #0d0d11; }
+  :is(.k-fan, .k-node, .k-product.tall, .k-chart, .k-gauge) {
+    background:radial-gradient(130% 58% at 50% 112%, rgba(var(--c),.95), rgba(var(--c),.38) 48%, transparent 80%), #0d0d11; }
+  .k-icon { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.18); }
+  .k-btn { background:#fff; color:#121318; }
+  .k-product.tall.photo .k-pic { position:absolute; inset:0; border-radius:0; z-index:0; }
+  .k-product.tall.photo .k-pic::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, transparent 38%, rgba(8,8,11,.72) 66%, rgba(8,8,11,.94)); }
+  .k-product.tall.photo .tx { margin-top:auto; }
+  .k-scene { background:#08080b; }
+  .k-scene::before { background:radial-gradient(ellipse at 50% 92%, rgba(var(--c),.5), transparent 52%); }
+}
+
+/* ---- glass: see-through, like frosted glass. The footage can't be blurred (it is a separate layer), so the tint keeps words readable ---- */
+#stage[data-cards=glass] {
+  :is(.k-glass, .k-tl-card, .k-step, .k-chart, .k-gauge, .k-row) { border:2px solid rgba(255,255,255,.42);
+    background:linear-gradient(135deg, rgba(255,255,255,.3), rgba(120,124,140,.2) 22%, rgba(26,28,38,.5) 60%, rgba(26,28,38,.56));
+    box-shadow:0 2px 0 rgba(255,255,255,.35) inset, 0 24px 60px rgba(0,0,0,.28); text-shadow:0 2px 12px rgba(0,0,0,.5); }
+  .k-row.top { background:linear-gradient(135deg, rgba(255,255,255,.34), rgba(var(--c),.5) 60%); }
+  :is(.k-fan p, .k-stat .lbl, .k-row .sb, .k-tl-card span, .k-step .tx span, .ba span, .k-product p, .k-profile p) { color:rgba(255,255,255,.88); }
+  .k-icon { background:rgba(255,255,255,.2); border-color:rgba(255,255,255,.5); }
+  .k-btn { background:rgba(255,255,255,.94); color:#121318; text-shadow:none; }
+  .k-chart .tip { text-shadow:none; }
+  .k-scene { background:#12131b; }
+  .k-scene::before { background:radial-gradient(circle at 22% 24%, rgba(var(--c),.62), transparent 42%), radial-gradient(circle at 82% 66%, rgba(var(--c),.45), transparent 44%), radial-gradient(circle at 60% 12%, rgba(255,255,255,.16), transparent 36%); }
+}

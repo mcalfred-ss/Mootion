@@ -1,0 +1,37 @@
+name: mootion
+description: "Say what you want; Claude adds the motion graphics, sound and captions to your video."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  gal: ^3.0.2
+  http: ^1.7.0
+  path_provider: ^2.1.6
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  web: ^1.1.2
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/styles/
+  fonts:
+    - family: Inter
+      fonts:
+        - { asset: assets/fonts/Inter-400.ttf, weight: 400 }
+        - { asset: assets/fonts/Inter-600.ttf, weight: 600 }
+        - { asset: assets/fonts/Inter-800.ttf, weight: 800 }

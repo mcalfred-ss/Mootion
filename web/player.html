@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player</title>
+<style>
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:#0d0d0f; color:#f2f2f2; font:15px/1.4 system-ui,sans-serif; overflow:hidden; -webkit-tap-highlight-color:transparent; user-select:none; }
+body { display:flex; flex-direction:column; align-items:center; }
+#screen { flex:1; min-height:0; width:100%; display:grid; place-items:center; }
+#frame { position:relative; overflow:hidden; background:#1c1c20; cursor:pointer; border-radius:26px; box-shadow:0 10px 30px rgba(0,0,0,.45), 0 1px 4px rgba(0,0,0,.3); }
+video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+iframe { position:absolute; left:0; top:0; border:0; transform-origin:0 0; pointer-events:none; background:transparent; }
+#big { position:absolute; inset:0; margin:auto; width:60px; height:60px; border-radius:50%; background:rgba(20,20,22,.42); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); display:grid; place-items:center; pointer-events:none; }
+#big svg { width:24px; margin-left:4px; fill:#fff; }
+.playing #big { display:none; }
+#bar { display:flex; align-items:center; gap:8px; max-width:100%; padding:0 10px 4px 2px; }
+#play { width:44px; height:44px; border:0; background:none; color:inherit; cursor:pointer; padding:11px; }
+#play svg { width:22px; height:22px; fill:currentColor; display:block; }
+#line { position:relative; flex:1; height:36px; }
+#marks { position:absolute; inset:0 8px; }
+#marks i { position:absolute; top:5px; height:7px; border-radius:3px; background:rgb(var(--c)); box-shadow:0 0 0 1px rgba(0,0,0,.08) inset; min-width:4px; }
+#marks i.b { top:24px; }
+#seek { position:absolute; inset:0; width:100%; height:36px; margin:0; appearance:none; -webkit-appearance:none; background:none; cursor:pointer; }
+#seek::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:#2e2e34; }
+#seek::-moz-range-track { height:4px; border-radius:2px; background:#2e2e34; }
+#seek::-webkit-slider-thumb { -webkit-appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%; background:#f2f2f2; }
+#seek::-moz-range-thumb { width:16px; height:16px; border:0; border-radius:50%; background:#f2f2f2; }
+#clock { font-variant-numeric:tabular-nums; font-size:13px; color:#9a9a9f; white-space:nowrap; }
+:focus-visible { outline:2px solid #ff7a5c; outline-offset:2px; border-radius:6px; }
+</style>
+</head>
+<body>
+<div id="screen"><div id="frame">
+  <video id="video" playsinline preload="auto"></video>
+  <iframe id="stage" title="Graphics" tabindex="-1" src="/engine/stage.html"></iframe>
+  <div id="big"><svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></div>
+</div></div>
+<div id="bar">
+  <button id="play" aria-label="Play"></button>
+  <div id="line"><div id="marks"></div><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position in the video"></div>
+  <output id="clock"></output>
+</div>
+<audio id="fx" preload="auto"></audio>
+<script src="/player.js"></script>
+</body>
+</html>

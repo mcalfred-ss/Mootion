@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Motion graphics stage</title>
+<link rel="stylesheet" href="/engine/kit.css">
+<link rel="stylesheet" href="/engine/styles.css">
+<style>
+@font-face { font-family:Inter; src:url(/engine/fonts/inter.woff2) format("woff2"); font-weight:100 900; }
+@font-face { font-family:Inter; src:url(/engine/fonts/inter-ext.woff2) format("woff2"); font-weight:100 900; unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family:"JetBrains Mono"; src:url(/engine/fonts/mono.woff2) format("woff2"); font-weight:100 800; }
+html,body { margin:0; overflow:hidden; background:transparent; }
+#stage { position:relative; overflow:hidden; }
+.layer { position:absolute; inset:0; }
+.col { position:absolute; left:0; top:0; width:1080px; height:0; transform-origin:0 0; perspective:1400px; }
+.k-node b, .k-row .nm, .k-row .sb, .k-stat .top span, .k-stat .lbl { white-space:nowrap; }
+.k-row .val { white-space:nowrap; padding-left:20px; }
+.k-title { text-wrap:balance; }
+#cap { position:absolute; left:0; right:0; text-align:center; }
+#cap .line { display:inline-block; max-width:88%; }
+.w { display:inline-block; margin:0 9px; font-family:Inter,system-ui,sans-serif; font-weight:600; font-size:66px; line-height:1.18;
+  letter-spacing:-1.6px; color:#fff; text-shadow:0 2px 24px rgba(0,0,0,.55), 0 1px 3px rgba(0,0,0,.4); }
+#cap.bold .w { font-weight:900; text-transform:uppercase; letter-spacing:-1px; -webkit-text-stroke:10px #000; paint-order:stroke fill; text-shadow:0 8px 20px rgba(0,0,0,.5); }
+#bug { position:absolute; left:40px; top:44px; display:flex; align-items:center; gap:16px; font-family:Inter,sans-serif; font-weight:900;
+  font-size:40px; color:#fff; text-shadow:0 4px 16px rgba(0,0,0,.7); }
+#bug img { height:62px; max-width:220px; object-fit:contain; border-radius:14px; }
+.ghost { background:none !important; border-color:transparent !important; box-shadow:none !important; }      /* a card without its surface, during a morph */
+.ghost::before, .ghost::after { display:none !important; }
+#cap, #bug { z-index:4; }
+.full { z-index:5; position:absolute; inset:0 0 1px 0; opacity:0; }   /* 1px left clear: ffmpeg needs every frame to keep its transparency */
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="/engine/kit.js"></script>
+<script src="/engine/stage.js"></script>
+</body>
+</html>

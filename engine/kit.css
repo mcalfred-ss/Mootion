@@ -1,0 +1,169 @@
+/* Motion kit: glass glow cards, stat widgets, flows, pills, ranked lists, timelines, transitions.
+   Used by overlay pages that render(t) a transparent 1080x1920 frame. Colours per element via --c (rgb triplet). */
+:root { --accent:255,90,82; --red:255,90,82; --green:74,222,128; --blue:96,165,250; --amber:251,191,36; --purple:167,139,250; --orange:251,146,60;
+        --sans:Inter,"Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace; }
+.k-abs { position:absolute; left:0; top:0; will-change:transform,opacity,filter; }
+
+/* ---- glass card ---- */
+.k-glass { position:absolute; border-radius:36px; overflow:hidden; color:#fff; font-family:var(--sans);
+  background:linear-gradient(165deg, rgba(var(--c),.20) 0%, rgba(14,14,20,.86) 38%, rgba(8,8,12,.92) 100%);
+  border:2px solid rgba(var(--c),.75);
+  box-shadow:0 0 0 1px rgba(255,255,255,.06) inset, 0 0 46px rgba(var(--c),.28) inset, 0 0 60px rgba(var(--c),.45),
+             0 40px 80px rgba(0,0,0,.6); }
+.k-glass::before { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 28%); }          /* top reflection */
+.k-glass::after { content:""; position:absolute; left:-10%; right:-10%; bottom:-50%; height:100%; pointer-events:none;
+  background:radial-gradient(closest-side, rgba(var(--c),.5), rgba(var(--c),0)); }    /* bottom bloom */
+.k-glass > * { position:relative; z-index:1; }
+
+.k-icon { width:120px; height:120px; border-radius:30px; display:grid; place-items:center;
+  background:linear-gradient(160deg, rgba(var(--c),.35), rgba(var(--c),.08)); border:2px solid rgba(var(--c),.8);
+  box-shadow:0 0 40px rgba(var(--c),.55), 0 0 18px rgba(var(--c),.5) inset; }
+.k-icon svg { width:64px; height:64px; stroke:#fff; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+  filter:drop-shadow(0 0 8px rgba(var(--c),1)) drop-shadow(0 0 18px rgba(var(--c),.9)); }
+
+/* fan card */
+.k-fan { width:300px; height:400px; padding:34px 28px; box-sizing:border-box; display:flex; flex-direction:column; gap:22px; }
+.k-fan h3 { margin:6px 0 0; font-size:46px; font-weight:800; letter-spacing:-1px; }
+.k-fan p { margin:0; font-size:25px; line-height:1.35; color:rgba(255,255,255,.72); }
+
+/* stat widget */
+.k-stat { width:470px; height:250px; padding:28px 32px; box-sizing:border-box; border-radius:40px; }
+.k-stat .top { display:flex; align-items:center; gap:14px; font-size:30px; font-weight:700; color:rgb(var(--c)); }
+.k-stat .top svg { width:34px; height:34px; stroke:rgb(var(--c)); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.k-stat .lbl { font-size:24px; color:rgba(255,255,255,.55); margin-top:6px; }
+.k-stat .num { font-size:88px; font-weight:800; letter-spacing:-2px; line-height:1; margin-top:6px; font-variant-numeric:tabular-nums; }
+.k-stat .goal { position:absolute; right:32px; top:34px; font-size:24px; color:rgba(255,255,255,.55); font-family:var(--mono); }
+.k-stat .bar { position:absolute; left:32px; right:32px; bottom:26px; height:16px; border-radius:8px; overflow:hidden;
+  background:repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 4px, transparent 4px 9px); }
+.k-stat .bar i { position:absolute; left:0; top:0; bottom:0; border-radius:8px; background:rgb(var(--c)); box-shadow:0 0 18px rgba(var(--c),.9); }
+
+/* flow node */
+.k-node { width:240px; height:240px; padding:26px; box-sizing:border-box; border-radius:34px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:20px; text-align:center; }
+.k-node .k-icon { width:100px; height:100px; border-radius:26px; }
+.k-node .k-icon svg { width:54px; height:54px; }
+.k-node b { font-size:30px; font-weight:800; letter-spacing:-.5px; }
+.k-arrows { position:absolute; left:0; top:0; overflow:visible; }
+
+/* pill tag */
+.k-pill { position:absolute; display:flex; align-items:center; gap:14px; padding:14px 26px 14px 16px; border-radius:999px;
+  font-family:var(--mono); font-size:32px; font-weight:700; color:rgb(var(--c)); white-space:nowrap;
+  background:linear-gradient(180deg, rgba(var(--c),.22), rgba(var(--c),.07) 60%, rgba(10,10,14,.85));
+  border:2px solid rgba(var(--c),.7); box-shadow:0 0 30px rgba(var(--c),.35), 0 0 14px rgba(var(--c),.25) inset; }
+.k-pill .dot { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:rgb(var(--c));
+  box-shadow:0 0 16px rgba(var(--c),.9); }
+.k-pill .dot svg { width:24px; height:24px; stroke:#0a0a0b; fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+
+/* ranked row */
+.k-row { position:absolute; width:900px; height:120px; border-radius:999px; padding:0 40px 0 22px; box-sizing:border-box; display:flex; align-items:center; gap:24px;
+  --c:255,255,255; background:linear-gradient(180deg, rgba(40,40,52,.92), rgba(16,16,22,.92)); border:2px solid rgba(255,255,255,.12);
+  box-shadow:0 20px 50px rgba(0,0,0,.5); color:#fff; font-family:var(--sans); }
+.k-row.top { --c:var(--red); background:linear-gradient(180deg, rgba(var(--c),.55), rgba(var(--c),.22) 60%, rgba(20,10,10,.9));
+  border-color:rgba(var(--c),.9); box-shadow:0 0 60px rgba(var(--c),.55), 0 20px 50px rgba(0,0,0,.5); }
+.k-row .av { width:80px; height:80px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:30px;
+  background:linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.05)); border:2px solid rgba(255,255,255,.25); }
+.k-row .nm { font-size:40px; font-weight:800; letter-spacing:-.5px; }
+.k-row .sb { font-size:24px; color:rgba(255,255,255,.6); margin-top:2px; }
+.k-row .val { margin-left:auto; font-size:40px; font-weight:800; color:rgb(var(--green)); font-variant-numeric:tabular-nums; }
+.k-row.top .val { color:#fff; }
+
+/* timeline */
+.k-tl-line { position:absolute; width:6px; border-radius:3px; background:rgb(var(--c)); box-shadow:0 0 20px rgba(var(--c),.9); }
+.k-tl-node { position:absolute; width:120px; height:120px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:40px;
+  color:rgb(var(--c)); background:#0a0a0b; border:6px solid rgb(var(--c)); box-shadow:0 0 30px rgba(var(--c),.8), 0 0 20px rgba(var(--c),.5) inset;
+  font-family:var(--sans); }
+.k-tl-card { position:absolute; width:640px; padding:30px 36px; box-sizing:border-box; color:#fff; font-family:var(--sans);
+  background:linear-gradient(160deg, rgba(30,30,36,.92), rgba(10,10,12,.92)); border:2px solid rgba(255,255,255,.14);
+  clip-path:polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 34px 100%, 0 calc(100% - 34px)); }
+.k-tl-card b { display:block; font-size:50px; font-weight:900; letter-spacing:-1px; line-height:1.05; text-transform:uppercase; }
+.k-tl-card span { display:block; margin-top:10px; font-size:28px; color:rgba(255,255,255,.65); }
+
+/* section title (glowing) */
+.k-title { position:absolute; width:1080px; text-align:center; font-family:var(--sans); color:#fff; font-weight:900; font-size:92px;
+  letter-spacing:-2px; line-height:1; text-shadow:0 0 30px rgba(255,255,255,.55), 0 0 80px rgba(var(--c),.6), 0 10px 40px rgba(0,0,0,.7); }
+.k-title small { display:block; margin-top:14px; font-size:32px; font-weight:600; letter-spacing:1px; color:rgba(255,255,255,.75); text-shadow:0 4px 16px rgba(0,0,0,.8); }
+
+/* transition: a glass panel sweeping across */
+.k-sweep { position:absolute; width:760px; height:2800px; border-radius:60px;
+  background:linear-gradient(90deg, rgba(var(--c),0), rgba(var(--c),.35) 40%, rgba(255,255,255,.55) 50%, rgba(var(--c),.35) 60%, rgba(var(--c),0));
+  border-left:3px solid rgba(255,255,255,.6); border-right:3px solid rgba(255,255,255,.6); box-shadow:0 0 120px rgba(var(--c),.8); }
+
+/* ===== cutaway scenes (full-screen explainer, the face is hidden) ===== */
+.k-scene { position:absolute; inset:0 0 1px 0; overflow:hidden; background:#07070a; }   /* 1px left clear: every frame keeps its transparency, which ffmpeg needs */
+.k-scene::before { content:""; position:absolute; inset:-20%;
+  background:radial-gradient(ellipse at 30% 25%, rgba(var(--c),.28), transparent 55%),
+             radial-gradient(ellipse at 75% 80%, rgba(var(--c),.18), transparent 60%); }
+.k-scene::after { content:""; position:absolute; inset:0; opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size:72px 72px; }
+.k-head { position:absolute; width:1080px; text-align:center; font-family:var(--sans); color:#fff; }
+.k-head b { display:block; font-size:74px; font-weight:800; letter-spacing:-2px; text-shadow:0 0 40px rgba(var(--c),.6); }
+.k-head span { display:block; margin-top:12px; font-family:var(--mono); font-size:28px; letter-spacing:6px; color:rgba(var(--c),1); text-transform:uppercase; }
+
+/* numbered step card with bracket corners */
+.k-step { position:absolute; width:900px; height:210px; box-sizing:border-box; padding:0 40px 0 30px; display:flex; align-items:center; gap:34px;
+  font-family:var(--sans); color:#fff; border-top:2px dotted rgba(var(--c),.45); border-bottom:2px dotted rgba(var(--c),.45);
+  background:linear-gradient(90deg, rgba(var(--c),.30), rgba(var(--c),.08) 55%, rgba(20,14,12,.9)); border-radius:14px; }
+.k-step::before, .k-step::after { content:""; position:absolute; width:90px; height:70px; border:6px solid rgb(var(--c));
+  filter:drop-shadow(0 0 7px rgba(var(--c),.8)); }
+.k-step::before { left:-8px; bottom:-8px; border-top:none; border-right:none; border-radius:0 0 0 22px; }
+.k-step::after { right:-8px; top:-8px; border-bottom:none; border-left:none; border-radius:0 22px 0 0; }
+.k-step .n { width:110px; text-align:center; font-size:150px; font-weight:800; line-height:1;
+  background:linear-gradient(180deg, #fff, rgb(var(--c))); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.k-step .tx b { display:block; font-size:42px; font-weight:800; letter-spacing:1px; text-transform:uppercase; }
+.k-step .tx span { display:block; margin-top:8px; font-size:28px; line-height:1.35; color:rgba(255,255,255,.75); }
+.k-step svg { margin-left:auto; width:80px; height:80px; flex:none; stroke:rgb(var(--c)); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+  filter:drop-shadow(0 0 10px rgba(var(--c),.8)); }
+
+/* stage row: glass number tile with a light streak */
+.k-stage { position:absolute; width:920px; height:170px; font-family:var(--sans); color:#fff; }
+.k-stage .tile { position:absolute; left:0; top:0; width:250px; height:170px; border-radius:30px; transform:skewX(-8deg);
+  background:linear-gradient(160deg, rgba(var(--c),.45), rgba(14,22,40,.92) 55%); border:2px solid rgba(var(--c),.7);
+  box-shadow:0 0 40px rgba(var(--c),.35), 0 0 30px rgba(var(--c),.25) inset; display:grid; place-items:center; }
+.k-stage .tile i { font-style:normal; transform:skewX(8deg); font-size:100px; font-weight:300; letter-spacing:-4px; color:#e8eefc;
+  text-shadow:0 0 24px rgba(var(--c),.9); }
+.k-stage .streak { position:absolute; left:220px; top:-6px; height:22px; width:680px; border-radius:11px;
+  background:linear-gradient(90deg, rgba(var(--c),.9), rgba(var(--c),.25) 50%, transparent); filter:blur(6px); }
+.k-stage .tx { position:absolute; left:290px; top:30px; }
+.k-stage .tx b { display:block; font-size:44px; font-weight:700; }
+.k-stage .tx em { display:block; width:120px; height:4px; margin:12px 0; border-radius:2px; background:rgb(var(--c)); font-style:normal; }
+.k-stage .tx span { font-size:28px; color:rgba(255,255,255,.65); }
+.k-stage .val { position:absolute; right:10px; top:48px; font-size:58px; font-weight:800; font-variant-numeric:tabular-nums; }
+
+/* gauge: big number with a tick arc and a glowing bottom */
+.k-gauge { position:absolute; width:800px; height:820px; border-radius:170px; overflow:hidden; font-family:var(--sans);
+  background:linear-gradient(180deg, #151518 0%, #0c0c0e 45%, #120806 70%);
+  border:2px solid rgba(255,255,255,.14); box-shadow:0 0 0 1px rgba(255,255,255,.05) inset, 0 60px 120px rgba(0,0,0,.7); }
+.k-gauge .glow { position:absolute; left:-10%; right:-10%; bottom:-30%; height:75%;
+  background:radial-gradient(ellipse at 50% 70%, #fff5e0 0%, #ffb45a 18%, #ff5a2a 38%, rgba(160,20,10,.6) 58%, transparent 75%); }
+.k-gauge .lbl { position:absolute; top:110px; width:100%; text-align:center; font-size:56px; font-weight:600; letter-spacing:-1px;
+  color:rgba(255,255,255,.62); line-height:1.1; }
+.k-gauge .lbl b { color:rgba(255,255,255,.88); font-weight:600; }
+.k-gauge svg { position:absolute; left:0; top:0; }
+.k-gauge .num { position:absolute; bottom:70px; width:100%; text-align:center; font-size:330px; font-weight:300; letter-spacing:-18px; line-height:1;
+  color:#fff; text-shadow:0 0 40px rgba(255,200,160,.6); font-variant-numeric:tabular-nums; }
+
+/* chart card */
+.k-chart { position:absolute; width:900px; height:860px; border-radius:50px; overflow:hidden; font-family:var(--sans); color:#fff;
+  background:linear-gradient(160deg, rgba(var(--c),.18), #0b0d1c 40%, #07080f); border:2px solid rgba(var(--c),.35);
+  box-shadow:0 0 80px rgba(var(--c),.25), 0 60px 120px rgba(0,0,0,.7); }
+.k-chart .beam { position:absolute; right:-160px; top:-160px; width:560px; height:560px;
+  background:radial-gradient(circle, rgba(var(--c),.55), transparent 65%); }
+.k-chart .t { position:absolute; left:64px; top:64px; font-size:28px; letter-spacing:6px; color:rgba(255,255,255,.55); }
+.k-chart .big { position:absolute; left:60px; top:110px; font-size:120px; font-weight:600; letter-spacing:-4px;
+  text-shadow:0 0 30px rgba(255,255,255,.45); font-variant-numeric:tabular-nums; }
+.k-chart .sub { position:absolute; left:64px; top:260px; font-size:30px; color:rgba(255,255,255,.7); }
+.k-chart svg { position:absolute; left:0; top:0; }
+.k-chart .tip { position:absolute; padding:10px 20px; border-radius:14px; font-size:28px; font-weight:700; white-space:nowrap;
+  background:rgba(var(--c),.35); border:2px solid rgba(var(--c),.9); box-shadow:0 0 24px rgba(var(--c),.6); }
+
+/* big card: icon tile, bold title, short line; the old way can be crossed out */
+.ba { left:110px; width:860px; height:160px; padding:0 34px 0 26px; box-sizing:border-box; border-radius:34px; display:flex; align-items:center; gap:28px; }
+.ba .k-icon { width:104px; height:104px; border-radius:26px; flex:none; }
+.ba .k-icon svg { width:56px; height:56px; }
+.ba .tx { max-width:660px; }
+.ba b { display:block; font-size:46px; font-weight:800; letter-spacing:-1px; line-height:1.1; white-space:nowrap; }
+.ba span { display:block; margin-top:6px; font-size:27px; color:rgba(255,255,255,.7); white-space:nowrap; }
+.ba .strike { position:absolute; left:150px; top:50%; height:5px; width:0; border-radius:3px; background:rgb(var(--c)); box-shadow:0 0 14px rgba(var(--c),.9); z-index:2; }
+.k-fan .k-icon { flex:none; }
